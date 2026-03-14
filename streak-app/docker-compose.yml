@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: streak_postgres
+    environment:
+      POSTGRES_DB: streak_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: streak_backend
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/streak_db
+      JWT_SECRET_KEY: your-secret-key-change-in-production
+      FLASK_ENV: development
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    command: flask run --host=0.0.0.0
+
+  frontend:
+    build: ./frontend
+    container_name: streak_frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm run dev -- --host
+
+volumes:
+  postgres_data:
+
+# Usage:
+# docker-compose up
+# 
+# Access:
+# Frontend: http://localhost:3000
+# Backend: http://localhost:5000
+# Database: localhost:5432
